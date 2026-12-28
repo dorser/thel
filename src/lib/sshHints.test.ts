@@ -26,7 +26,7 @@ describe("sshHint", () => {
   it("omits disabled features from hints", () => {
     const off = { browserAccess: false, sshKeySetup: false };
     const touch = sshHint("agent refused operation", off);
-    expect(touch).toMatch(/pick another key or check your SSH agent/);
+    expect(touch).toMatch(/use your SSH config's shared connection/);
     expect(touch).not.toMatch(/key of its own/);
 
     const hostKey = sshHint("Host key verification failed.", off);
@@ -34,11 +34,21 @@ describe("sshHint", () => {
     expect(hostKey).not.toMatch(/Set up key/);
 
     const denied = sshHint("Permission denied (publickey).", off);
-    expect(denied).toMatch(/pick your key or check your SSH agent/);
+    expect(denied).toMatch(/use your SSH config's shared connection/);
     expect(denied).not.toMatch(/give thel one/);
 
     const resolve = sshHint("Could not resolve hostname mac", off);
     expect(resolve).toMatch(/~\/\.ssh\/config/);
     expect(resolve).not.toMatch(/tailnet/);
+  });
+
+  it("explains missing or stuck shared SSH connections when reuse mode is active", () => {
+    const missing = sshHint("box (SSH config's shared connection): box: Permission denied (publickey).");
+    expect(missing).toMatch(/No shared connection to this computer is open/);
+    expect(missing).toMatch(/ControlMaster and ControlPath/);
+    const stale = sshHint("box (SSH config's shared connection): Control socket connect(/tmp/s): Connection refused");
+    expect(stale).toMatch(/No shared connection to this computer is open/);
+    const stuck = sshHint("box (SSH config's shared connection): no answer from thel there, and nothing printed.");
+    expect(stuck).toMatch(/ssh -O exit/);
   });
 });
